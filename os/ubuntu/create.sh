@@ -56,7 +56,7 @@ create_ubuntu() {
     qemu_start "$partial" ubuntu "$partial/disk.qcow2" "$partial/efi-vars.fd" "$port" "$vnc" "$memory" "" -- \
         -drive "if=virtio,format=raw,readonly=on,file=$partial/seed.iso" \
         -serial "file:$partial/serial.log"
-    qemu_wait_exit "$partial" 5400 || die "Setup didn't finish within 90 minutes. See $partial/serial.log. Stop it with: kill \$(cat $partial/qemu.pid)"
+    qemu_wait_exit "$partial" 5400 || die "Setup didn't finish within 90 minutes. See $partial/serial.log. Stop it with kill \$(cat $partial/qemu.pid); the next create deletes it."
     grep -q 'sandbox base set up' "$partial/serial.log" || log "The serial log doesn't show setup's last message; check $partial/serial.log."
 
     rm -f "$partial/seed.iso" "$partial/qemu.pid" "$partial/qmp.sock"

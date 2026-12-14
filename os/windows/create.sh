@@ -177,7 +177,7 @@ create_windows() {
     machine_port="$(free_port 2201)"
     local vnc cdroms=()
     vnc="$(free_vnc_display)"
-    local fail_hint="VNC while it runs: 127.0.0.1:$((5900 + vnc)). The half-built VM is in $partial; delete it with: sandbox create windows --replace, after stopping it (kill \$(cat $partial/qemu.pid))."
+    local fail_hint="VNC while it runs: 127.0.0.1:$((5900 + vnc)). The half-built VM is in $partial; stop it with kill \$(cat $partial/qemu.pid), and the next create deletes it."
 
     # Windows PE copies Windows to the disk, then restarts. -no-reboot turns that restart into
     # an exit, so the setup ISO can be detached before it boots again and starts over. Until
@@ -219,7 +219,7 @@ create_windows() {
     wait_for_desktop 900
     # The first logon keeps working for a while after the desktop shows.
     sleep 90
-    machine_ssh 'Get-ComputerInfo -Property OsName, OsVersion, OsArchitecture | Format-List' >&2 || true
+    machine_ssh '$v = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"; "$($v.ProductName) $($v.DisplayVersion), build $($v.CurrentBuild), $env:PROCESSOR_ARCHITECTURE"' >&2 || true
     qemu_screenshot "$partial" "$partial/first-logon.png" 2>/dev/null || true
 
     log "Shutting down"

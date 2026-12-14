@@ -22,7 +22,9 @@ macos_default_image=ghcr.io/cirruslabs/macos-sequoia-base@sha256:8386ef670c04b38
 macos_disable_sip() {
     local vm="$1" dir="$2" url deadline vnc=(python3 -I "$root/lib/vnc.py")
     log "Turning System Integrity Protection off, in macOS Recovery"
-    tart_start "$vm" "$dir/recovery.log" --recovery --vnc-experimental
+    # With --no-graphics (and CI set, for older Tart) Tart prints the VNC address instead of opening
+    # Screen Sharing on the host's desktop.
+    CI=1 tart_start "$vm" "$dir/recovery.log" --recovery --vnc-experimental
     deadline=$((SECONDS + 120))
     until url="$(grep -o 'vnc://[^ ]*' "$dir/recovery.log" | head -n 1 | sed 's/\.\.\.$//')" && [[ -n "$url" ]]; do
         ((SECONDS < deadline)) || die "Tart printed no VNC address. See $dir/recovery.log."
@@ -109,7 +111,7 @@ create_macos() {
     status="$(machine_ssh 'csrutil status')"
     log "$status"
     if [[ "$sip" == off && "$status" != *disabled* ]]; then
-        die "SIP is still on. Screenshots of the attempt: $partial/sip-*.png. The VM is $build; delete it with: tart delete $build"
+        die "SIP is still on. Screenshots of the attempt: $partial/sip-*.png. The next create deletes the half-built VM, $build."
     fi
     machine_ssh 'sw_vers' >&2
     tart_shutdown "$build"

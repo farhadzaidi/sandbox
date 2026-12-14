@@ -96,11 +96,33 @@ cmd_create() {
     done
     ensure_key
     mkdir -p "$bases_dir" "$cache_dir"
+    remove_stale_builds "$os"
     case "$os" in
         windows) create_windows ;;
         ubuntu) create_ubuntu ;;
         macos) create_macos "$sip" ;;
     esac
+}
+
+# Deletes what an earlier create of this OS left when it failed, unless that create is still running.
+remove_stale_builds() {
+    local os="$1" dir vm
+    for dir in "$bases_dir/$os".partial.*; do
+        [[ -d "$dir" ]] || continue
+        if qemu_running "$dir"; then
+            die "Another create of the $os base is running, in $dir."
+        fi
+        log "Deleting a failed build: $dir"
+        chmod -R u+w "$dir"
+        remove_tree "$dir"
+    done
+    if [[ "$os" == macos ]] && command -v tart >/dev/null; then
+        for vm in $(tart list --source local --format json | python3 -I -c 'import json, sys; [print(v["Name"]) for v in json.load(sys.stdin) if v["Name"].startswith("sandbox-macos-build-")]'); do
+            tart_running "$vm" && die "Another create of the macOS base is running, as $vm."
+            log "Deleting a failed build: Tart VM $vm"
+            tart delete "$vm"
+        done
+    fi
 }
 
 # Moves a finished QEMU base into place, replacing an older one.
@@ -248,8 +270,9 @@ cmd_desktop() {
         windows)
             machine_ssh 'New-Item -Force -ItemType Directory .sandbox | Out-Null'
             machine_copy "$root/os/windows/desktop.ps1" vm:.sandbox/desktop.ps1
-            # A single-quoted PowerShell string takes everything literally but '.
-            machine_ssh "& \"\$HOME\\.sandbox\\desktop.ps1\" -Command '${command//\'/\'\'}' -Seconds $timeout; exit \$LASTEXITCODE"
+            # Windows runs no scripts by default, so this process allows them. A single-quoted
+            # PowerShell string takes everything literally but '.
+            machine_ssh "Set-ExecutionPolicy -Scope Process Bypass -Force; \$ErrorActionPreference = 'Stop'; & \"\$HOME\\.sandbox\\desktop.ps1\" -Command '${command//\'/\'\'}' -Seconds $timeout; exit \$LASTEXITCODE"
             ;;
         macos)
             machine_ssh 'mkdir -p .sandbox'

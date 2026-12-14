@@ -12,6 +12,13 @@
   The SSH user must be the one logged on to the desktop.
 - **Give each run its own output file.** A program the command starts in the background keeps the
   redirected file open, and the next run can't overwrite it.
+- **Scripts don't run by default.** A fresh Windows refuses `.ps1` files (the execution policy is
+  Restricted). Pass `-ExecutionPolicy Bypass` to `powershell`, or run
+  `Set-ExecutionPolicy -Scope Process Bypass` first in the session; don't change the machine-wide
+  policy, since a harness that only works where someone did is broken on a fresh machine.
+- **WMI refuses a standard user over SSH.** `Get-CimInstance` returns "Access denied" there; read
+  the registry or environment instead (for example `HKLM:\SOFTWARE\Microsoft\Windows
+  NT\CurrentVersion` for the version, `$env:PROCESSOR_ARCHITECTURE` for the architecture).
 - **Sent input stops at elevated windows.** While a window running as administrator is in front,
   input from a normal process is dropped; tests wait for such windows to close.
 
