@@ -44,24 +44,40 @@ require_one_of() {
     die "$what must be one of: $*. Got: ${value:-nothing}."
 }
 
-# The memory a VM of the given OS gets, in MB: SANDBOX_MEMORY_MB, or a default that fits a
-# small host.
+# The memory a VM of the given OS gets, in MB: SANDBOX_MEMORY_MB, or what the host can spare.
+# The host keeps at least 4 GB plus about 1 GB the VM program itself uses, so an 8 GB host gives
+# 3 GB; larger hosts give Windows 6 GB and the others 4 GB. A smaller VM is slow; a host that
+# swaps freezes, VM and all.
 vm_memory_mb() {
     if [[ -n "${SANDBOX_MEMORY_MB:-}" ]]; then
         [[ "$SANDBOX_MEMORY_MB" =~ ^[0-9]+$ ]] || die "SANDBOX_MEMORY_MB must be a number of megabytes."
         echo "$SANDBOX_MEMORY_MB"
         return
     fi
-    local total
-    total="$(host_memory_mb)"
-    case "$1" in
-        windows) if ((total <= 8192)); then echo 4096; else echo 6144; fi ;;
-        *) echo 4096 ;;
-    esac
+    local spare want=4096
+    spare=$(($(host_memory_mb) - 5120))
+    [[ "$1" == windows ]] && want=6144
+    ((spare < want)) && want=$spare
+    ((want < 2048)) && die "This host has too little memory for a VM: it needs about 7 GB."
+    echo $((want / 512 * 512))
 }
 
+# Half the host's CPUs, from 2 to 4: the host keeps the rest.
 vm_cpus() {
-    echo "${SANDBOX_CPUS:-4}"
+    if [[ -n "${SANDBOX_CPUS:-}" ]]; then
+        [[ "$SANDBOX_CPUS" =~ ^[1-9][0-9]*$ ]] || die "SANDBOX_CPUS must be a whole number."
+        echo "$SANDBOX_CPUS"
+        return
+    fi
+    local cpus
+    case "$host_os" in
+        macos) cpus="$(sysctl -n hw.ncpu)" ;;
+        *) cpus="$(nproc)" ;;
+    esac
+    cpus=$((cpus / 2))
+    ((cpus < 2)) && cpus=2
+    ((cpus > 4)) && cpus=4
+    echo "$cpus"
 }
 
 # How many VMs may run at once on this host, counting VMs sandbox didn't start.

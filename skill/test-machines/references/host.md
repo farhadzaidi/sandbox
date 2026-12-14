@@ -6,9 +6,14 @@
   Linux: `free -m` and `df -h ~`. `sandbox up` checks this and refuses when the VM wouldn't fit
   with headroom to spare; don't lower the reserves to get past it.
 - **One VM at a time on a small host.** On an 8 GB machine, a VM plus a build plus a browser has
-  crashed the host. Close what you don't need, and run the build before the VM, not alongside.
-- **Size the VM to the work.** 4 GB is enough for most installer and app tests; give more only
-  when the test needs it.
+  crashed the host, and a 4 GB VM next to a test run on the host froze it. Close what you don't
+  need.
+- **Never build or run heavy tests on the host while a VM is up.** Build first (or on CI), then
+  start the VM. Other agents share the host too: check what else is running before a VM starts.
+- **Leave the host at least 4 GB.** sandbox's default VM size does (3 GB on an 8 GB host, half
+  the CPUs); don't raise it on a small host. A host that swaps makes the guest crawl and SSH
+  time out, which looks like a broken test but isn't: check `sysctl vm.swapusage` and the
+  memory free percentage before blaming the harness.
 - **Stop the VM as soon as the run is done**, and check with `sandbox status` that nothing is left
   running.
 - **Watch the disk during long runs.** A Windows base takes about 15 GB, a macOS image about
