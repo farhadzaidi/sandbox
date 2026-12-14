@@ -79,7 +79,7 @@ A machine with no network checks only the stapled ticket, so check stapling.
   it's notarized; check its signature with `codesign -dvv` (the Developer ID authority) and test
   that it runs quarantined after a download, which is what a person meets.
 - With SIP off, Gatekeeper assessments report `override=security disabled`; test Gatekeeper on a
-  SIP-on base (`sandbox create macos` without `--sip off`, kept as a separate base or rebuilt).
+  SIP-on base (`sandbox create macos --replace`, without `--sip off`).
 
 ## Machines
 
