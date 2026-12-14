@@ -8,6 +8,7 @@ Steps run in order:
     text:<characters>       type the characters
     key:<name>              press and release a key: Return, Tab, Escape, Right, Left, Up, Down,
                             Space, or a single character
+    click:<x>,<y>           click the left button there, in the screen's own pixels
     combo:<a>+<b>[+<c>]     hold the keys in order, then release them: Super (Command), Alt
                             (Option), Shift, Control, and any key name above
     shot:<file.png>         save the screen
@@ -153,7 +154,16 @@ class Client:
         self.read(struct.unpack(">I", self.read(4))[0])
         # 32-bit true color, little-endian: blue, green, red, unused.
         self.sock.sendall(struct.pack(">BxxxBBBBHHHBBBxxx", 0, 32, 24, 0, 1, 255, 255, 255, 16, 8, 0))
-        self.sock.sendall(struct.pack(">BxHi", 2, 1, 0))  # raw encoding only
+        # Raw, plus the pseudo-encodings for a screen that changes size, which Apple's VNC server
+        # (Virtualization framework) expects and otherwise drops the connection over.
+        encodings = (0, -223, -308)
+        self.sock.sendall(struct.pack(">BxH", 2, len(encodings)) + struct.pack(f">{len(encodings)}i", *encodings))
+
+    def click(self, x, y):
+        # Move there, press the left button, release it.
+        for mask in (0, 1, 0):
+            self.sock.sendall(struct.pack(">BBHH", 5, mask, x, y))
+            time.sleep(0.1)
 
     def key(self, keysym, down):
         self.sock.sendall(struct.pack(">BBxxI", 4, 1 if down else 0, keysym))
@@ -168,9 +178,23 @@ class Client:
             self.key(KEYSYMS["Shift"], False)
         time.sleep(0.05)
 
+    def resize(self, width, height):
+        self.width, self.height = width, height
+
     def screenshot(self, path):
+        # An update can carry only a size change; ask again until one carries the pixels.
+        for _ in range(10):
+            pixels = self.update()
+            if pixels is not None:
+                write_png(path, self.width, self.height, pixels)
+                return
+        raise ConnectionError("the VNC server sent no picture")
+
+    # Asks for the whole screen and returns its pixels, or None when the update held none.
+    def update(self):
         self.sock.sendall(struct.pack(">BBHHHH", 3, 0, 0, 0, self.width, self.height))
         pixels = bytearray(self.width * self.height * 4)
+        painted = False
         while True:
             kind = self.read(1)[0]
             if kind == 0:
@@ -188,13 +212,24 @@ class Client:
         (count,) = struct.unpack(">xH", self.read(3))
         for _ in range(count):
             x, y, w, h, encoding = struct.unpack(">HHHHi", self.read(12))
+            if encoding == -223:  # DesktopSize: the screen is now w x h
+                self.resize(w, h)
+                pixels = bytearray(self.width * self.height * 4)
+                continue
+            if encoding == -308:  # ExtendedDesktopSize: also a list of screens
+                screens = self.read(4)[0]
+                self.read(16 * screens)
+                self.resize(w, h)
+                pixels = bytearray(self.width * self.height * 4)
+                continue
             if encoding != 0:
                 raise ConnectionError(f"unexpected encoding {encoding}")
+            painted = True
             data = self.read(w * h * 4)
             for row in range(h):
                 start = ((y + row) * self.width + x) * 4
                 pixels[start:start + w * 4] = data[row * w * 4:(row + 1) * w * 4]
-        write_png(path, self.width, self.height, pixels)
+        return pixels if painted else None
 
 
 def write_png(path, width, height, bgrx):
@@ -241,6 +276,9 @@ def run(client, step):
         for keysym in reversed(keys):
             client.key(keysym, False)
         time.sleep(0.1)
+    elif kind == "click":
+        x, y = (int(n) for n in value.split(","))
+        client.click(x, y)
     elif kind == "shot":
         client.screenshot(os.path.abspath(value))
     else:

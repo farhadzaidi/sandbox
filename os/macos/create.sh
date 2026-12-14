@@ -30,16 +30,15 @@ macos_disable_sip() {
         ((SECONDS < deadline)) || die "Tart printed no VNC address. See $dir/recovery.log."
         sleep 2
     done
-    # Recovery shows the startup options: the disk, then Options. Then a language, then the
-    # recovery window, whose Utilities menu has Terminal (Shift-Command-T).
-    "${vnc[@]}" "$url" wait:60 shot:"$dir/sip-1-startup.png" key:Right key:Right key:Return \
-        wait:30 shot:"$dir/sip-2-language.png" key:Return \
-        wait:30 shot:"$dir/sip-3-recovery.png" combo:Super+Shift+t \
-        wait:10 shot:"$dir/sip-4-terminal.png" text:"csrutil disable" key:Return \
-        wait:5 text:y key:Return \
-        wait:5 text:admin key:Return \
-        wait:5 text:admin key:Return \
-        wait:10 shot:"$dir/sip-5-disabled.png" text:"halt" key:Return
+    # Recovery shows the startup options: the disk, then Options; Return picks Options and opens
+    # the Recovery window. Apple's VNC server drops keyboard shortcuts, so Terminal is opened
+    # from the Utilities menu with clicks, in the screen's pixels for a 1920x1080 display at 2x
+    # (create sets that display). csrutil asks for admin's password, then halt powers off.
+    "${vnc[@]}" "$url" wait:60 shot:"$dir/sip-1-startup.png" key:Right wait:1 key:Right wait:1 key:Return \
+        wait:45 shot:"$dir/sip-2-recovery.png" click:486,22 wait:3 click:493,128 \
+        wait:10 shot:"$dir/sip-3-terminal.png" text:"csrutil disable" key:Return \
+        wait:6 text:admin key:Return \
+        wait:8 shot:"$dir/sip-4-disabled.png" text:"halt" key:Return
     deadline=$((SECONDS + 120))
     while tart_running "$vm"; do
         ((SECONDS < deadline)) || {
