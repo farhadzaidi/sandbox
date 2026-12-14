@@ -25,7 +25,7 @@ git clone <this repository> ~/src/sandbox
 ln -s ~/src/sandbox/bin/sandbox ~/.local/bin/sandbox
 ln -s ~/src/sandbox/skill/test-machines ~/.claude/skills/test-machines   # or your agent's skills folder
 
-sandbox create windows                 # once: about 20 minutes after 5.5 GB of downloads
+sandbox create windows                 # once: about 30 minutes after 5.5 GB of downloads
 eval "$(sandbox up windows)"           # a fresh copy; exports TEST_MACHINE_*
 ssh -i "$TEST_MACHINE_KEY" -p "$TEST_MACHINE_PORT" "$TEST_MACHINE_USER@$TEST_MACHINE_HOST" whoami
 sandbox down                           # stop it and delete it
