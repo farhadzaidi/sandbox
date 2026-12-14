@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# sandbox: clean, throwaway test machines for macOS, Windows, and Ubuntu. `sandbox help` lists
+# the commands.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+# shellcheck source=../lib/common.sh
+source "$root/lib/common.sh"
+# shellcheck source=../lib/host.sh
+source "$root/lib/host.sh"
+# shellcheck source=../lib/ssh.sh
+source "$root/lib/ssh.sh"
+# shellcheck source=../lib/qemu.sh
+source "$root/lib/qemu.sh"
+# shellcheck source=../lib/tart.sh
+source "$root/lib/tart.sh"
+# shellcheck source=../lib/machine.sh
+source "$root/lib/machine.sh"
+
+usage() {
+    cat <<'EOF'
+Usage: sandbox <command> [options]
+
+  create <os> [--replace] [--sip off]   Build the clean base VM for an OS, once, unattended.
+  up <os> [--name N] [--user U]         Start a throwaway copy of the base; prints its settings.
+  down [--name N | --all]               Stop a copy and delete it.
+  ssh [--name N] [--user U] [command]   Run a command on a copy, or open a shell.
+  copy [--name N] [--user U] [-r] <from> <to>
+                                        Copy files; a path starting with vm: is on the copy.
+  desktop [--name N] [--timeout S] <command>
+                                        Run a command in the logged-in desktop session.
+  screenshot [--name N] [file.png]      Save the copy's screen.
+  env [--name N]                        Print a copy's settings again.
+  status                                List bases, copies, running VMs, free memory and disk.
+
+OS: macos, windows, ubuntu. A copy's settings print as shell exports (TEST_MACHINE_HOST,
+_PORT, _USER, _KEY, _KNOWN_HOSTS, _OS), so this starts one and points a test harness at it:
+
+  eval "$(sandbox up windows)"
+
+Settings: SANDBOX_HOME (default ~/VMs/sandbox), SANDBOX_MEMORY_MB, SANDBOX_CPUS,
+SANDBOX_MAX_RUNNING, SANDBOX_RESERVE_MEMORY_MB, SANDBOX_RESERVE_DISK_GB. See README.md.
+EOF
+}
+
+# Options shared by the commands that act on a copy.
+name=
+user=
+parse_machine_options() {
+    rest=()
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --name) name="${2:?--name takes a name}"; shift 2 ;;
+            --user) user="${2:?--user takes a user name}"; shift 2 ;;
+            --) shift; rest+=("$@"); break ;;
+            *) rest+=("$1"); shift ;;
+        esac
+    done
+}
+
+command="${1:-help}"
+[[ $# -gt 0 ]] && shift
+case "$command" in
+    create) cmd_create "$@" ;;
+    up) cmd_up "$@" ;;
+    down) cmd_down "$@" ;;
+    ssh) cmd_ssh "$@" ;;
+    copy) cmd_copy "$@" ;;
+    desktop) cmd_desktop "$@" ;;
+    screenshot) cmd_screenshot "$@" ;;
+    env) cmd_env "$@" ;;
+    status) cmd_status "$@" ;;
+    help | -h | --help) usage ;;
+    *) usage >&2; exit 2 ;;
+esac

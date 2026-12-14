@@ -1,0 +1,7 @@
+# The scripts share variables through sourced files, which shellcheck can't follow both ways.
+disable=SC2034,SC2154
+external-sources=true
+# Functions passed by name (wait_for_ssh's liveness check, traps) look unused; `VAR=value cmd`
+# is a deliberate one-command environment.
+disable=SC2329,SC2209,SC2016
+disable=SC2054
