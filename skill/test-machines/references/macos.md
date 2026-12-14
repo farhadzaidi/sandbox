@@ -28,6 +28,12 @@
   sudo killall tccd
   ```
   With SIP on, nothing can; test the prompt itself instead, by hand on the screen.
+- **A program that sends input needs its own grant.** WindowServer drops synthetic keys and clicks
+  unless the *responsible* process may post events (`kTCCServicePostEvent`). A test runner started
+  by the desktop runner (a launchd job) is its own responsible process, so grant it by path
+  (client_type 1, csreq NULL) for `kTCCServicePostEvent`. Through `tart exec` the agent is
+  responsible and already has Accessibility, which hides the missing grant until the harness runs
+  on a real Mac. `sudo log show --predicate 'process == "tccd"'` names the denied client.
 - **Uninstalling may take the grant away.** Grant again before each scenario that follows an
   uninstall, rather than relying on order.
 - **Test the prompt too**, once per release: on a fresh copy, the first run should ask, and
@@ -68,6 +74,12 @@ xcrun stapler validate App.app                      # the ticket is stapled (als
 ```
 
 A machine with no network checks only the stapled ticket, so check stapling.
+
+- `spctl -t exec` rejects a bare command-line program ("does not seem to be an app") even when
+  it's notarized; check its signature with `codesign -dvv` (the Developer ID authority) and test
+  that it runs quarantined after a download, which is what a person meets.
+- With SIP off, Gatekeeper assessments report `override=security disabled`; test Gatekeeper on a
+  SIP-on base (`sandbox create macos` without `--sip off`, kept as a separate base or rebuilt).
 
 ## Machines
 
