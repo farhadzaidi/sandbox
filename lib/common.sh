@@ -46,8 +46,9 @@ require_one_of() {
 
 # The memory a VM of the given OS gets, in MB: SANDBOX_MEMORY_MB, or what the host can spare.
 # The host keeps at least 4 GB plus about 1 GB the VM program itself uses, so an 8 GB host gives
-# 3 GB; larger hosts give Windows 6 GB and the others 4 GB. A smaller VM is slow; a host that
-# swaps freezes, VM and all.
+# 3 GB; larger hosts give Windows 6 GB and the others 4 GB. macOS guests can't run with less than
+# 4 GB (Apple's floor), so they get that, which still leaves an 8 GB host its 4 GB. A smaller VM
+# is slow; a host that swaps freezes, VM and all.
 vm_memory_mb() {
     if [[ -n "${SANDBOX_MEMORY_MB:-}" ]]; then
         [[ "$SANDBOX_MEMORY_MB" =~ ^[0-9]+$ ]] || die "SANDBOX_MEMORY_MB must be a number of megabytes."
@@ -58,6 +59,7 @@ vm_memory_mb() {
     spare=$(($(host_memory_mb) - 5120))
     [[ "$1" == windows ]] && want=6144
     ((spare < want)) && want=$spare
+    [[ "$1" == macos ]] && ((want < 4096 && $(host_memory_mb) >= 8192)) && want=4096
     ((want < 2048)) && die "This host has too little memory for a VM: it needs about 7 GB."
     echo $((want / 512 * 512))
 }

@@ -88,7 +88,7 @@ credentials, and no privacy permissions. `desktop` runs a command where the logg
 | Variable | Default | Does |
 | --- | --- | --- |
 | `SANDBOX_HOME` | `~/VMs/sandbox` | Where bases, copies, downloads, and the SSH key live. |
-| `SANDBOX_MEMORY_MB` | the host's memory less 5 GB, at most 4096 (Windows 6144): 3072 on an 8 GB host | A VM's memory. |
+| `SANDBOX_MEMORY_MB` | the host's memory less 5 GB, at most 4096 (Windows 6144): 3072 on an 8 GB host, 4096 for macOS (its minimum) | A VM's memory. |
 | `SANDBOX_CPUS` | half the host's CPUs, 2 to 4 | A VM's CPUs. |
 | `SANDBOX_MAX_RUNNING` | 1 on hosts with 16 GB or less, else 2 | VMs allowed at once, counting VMs sandbox didn't start. |
 | `SANDBOX_RESERVE_MEMORY_MB` | 1024 | Memory left for the host after a VM starts. |

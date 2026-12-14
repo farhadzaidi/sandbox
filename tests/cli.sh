@@ -47,6 +47,7 @@ expect "the host check refuses too little disk" 1 "of disk is free" lib 'running
 expect "an 8 GB host gives a VM 3 GB" 0 "3072" lib 'host_memory_mb() { echo 8192; }; vm_memory_mb windows'
 expect "a 32 GB host gives Windows 6 GB" 0 "6144" lib 'host_memory_mb() { echo 32768; }; vm_memory_mb windows'
 expect "a 32 GB host gives others 4 GB" 0 "4096" lib 'host_memory_mb() { echo 32768; }; vm_memory_mb ubuntu'
+expect "macOS gets its 4 GB minimum on an 8 GB host" 0 "4096" lib 'host_memory_mb() { echo 8192; }; vm_memory_mb macos'
 expect "a 6 GB host is refused" 1 "too little memory" lib 'host_memory_mb() { echo 6144; }; vm_memory_mb ubuntu'
 expect "the host check passes with room" 0 "ok" lib 'running_vms() { :; }; docker_running() { return 1; }; available_memory_mb() { echo 99999; }; available_disk_gb() { echo 999; }; check_host 1 1 && echo ok'
 
